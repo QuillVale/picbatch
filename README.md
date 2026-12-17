@@ -2,7 +2,7 @@
 
 > 简单好用的图片批处理工具：批量压缩、格式转换、添加文字水印，一个命令搞定。
 
-[![CI](https://github.com/<your-username>/picbatch/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-username>/picbatch/actions/workflows/ci.yml)
+[![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 

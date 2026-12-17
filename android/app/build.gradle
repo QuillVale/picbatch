@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreFile = rootProject.file('keystore/picbatch.jks')
+def hasReleaseKeystore = keystoreFile.exists()
+
+android {
+    namespace 'com.picbatch.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.picbatch.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '0.5.0'
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile keystoreFile
+                storePassword project.findProperty('picbatch.storePassword') ?: 'changeit'
+                keyAlias project.findProperty('picbatch.keyAlias') ?: 'picbatch'
+                keyPassword project.findProperty('picbatch.keyPassword') ?: 'changeit'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // 有密钥时用正式签名，否则用 debug 签名（同样可直接安装）
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

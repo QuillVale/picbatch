@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="PicBatch 图片批处理移动版：压缩、格式转换、水印、缩放、重命名、信息、拼图">
+<title>PicBatch 图片批处理</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <img src="icon-192.png" alt="PicBatch" class="logo">
+  <div class="titles">
+    <h1>PicBatch</h1>
+    <p>图片批处理 · 移动版</p>
+  </div>
+  <span class="ver" id="version">v0.5.0</span>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="功能切换">
+  <button class="tab active" data-tab="compress">压缩</button>
+  <button class="tab" data-tab="convert">转换</button>
+  <button class="tab" data-tab="watermark">水印</button>
+  <button class="tab" data-tab="resize">缩放</button>
+  <button class="tab" data-tab="rename">重命名</button>
+  <button class="tab" data-tab="info">信息</button>
+  <button class="tab" data-tab="collage">拼图</button>
+</nav>
+
+<main>
+  <!-- 选图区 -->
+  <section class="card">
+    <label class="file-picker" for="fileInput" id="picker">
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+      <span class="picker-icon">＋</span>
+      <span class="picker-text">
+        <strong>点击选择图片</strong>
+        <small>支持多选 · JPG / PNG / WebP 等</small>
+      </span>
+    </label>
+    <div class="selected" id="selectedInfo" hidden>
+      <div class="selected-head">
+        <span id="selectedCount"></span>
+        <button class="link-btn" id="clearFiles" type="button">清空</button>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+  </section>
+
+  <!-- 压缩 -->
+  <section class="card panel" id="panel-compress">
+    <h2>压缩图片</h2>
+    <p class="desc">减小图片体积，可限制最大宽高（等比缩小）。</p>
+    <div class="field">
+      <label for="compressQuality">压缩质量 <b id="compressQualityVal">85</b></label>
+      <input type="range" id="compressQuality" min="1" max="100" value="85">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="compressMaxW">最大宽度</label>
+        <input type="number" id="compressMaxW" inputmode="numeric" placeholder="不限制" min="1">
+      </div>
+      <div class="field">
+        <label for="compressMaxH">最大高度</label>
+        <input type="number" id="compressMaxH" inputmode="numeric" placeholder="不限制" min="1">
+      </div>
+    </div>
+    <div class="field">
+      <label for="compressFormat">输出格式</label>
+      <select id="compressFormat">
+        <option value="keep">保持原格式</option>
+        <option value="jpg">JPG</option>
+        <option value="png">PNG</option>
+        <option value="webp">WebP</option>
+      </select>
+    </div>
+    <button class="btn primary" id="btnCompress" type="button">开始压缩</button>
+  </section>
+
+  <!-- 转换 -->
+  <section class="card panel" id="panel-convert" hidden>
+    <h2>格式转换</h2>
+    <p class="desc">JPG / PNG / WebP 互转，透明图转 JPG 自动垫白底。</p>
+    <div class="field">
+      <label for="convertFormat">目标格式</label>
+      <select id="convertFormat">
+        <option value="webp">WebP</option>
+        <option value="jpg">JPG</option>
+        <option value="png">PNG</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="convertQuality">输出质量 <b id="convertQualityVal">90</b></label>
+      <input type="range" id="convertQuality" min="1" max="100" value="90">
+    </div>
+    <button class="btn primary" id="btnConvert" type="button">开始转换</button>
+  </section>
+
+  <!-- 水印 -->
+  <section class="card panel" id="panel-watermark" hidden>
+    <h2>添加水印</h2>
+    <p class="desc">给图片加上文字水印，位置、颜色、透明度可调。</p>
+    <div class="field">
+      <label for="wmText">水印文字</label>
+      <input type="text" id="wmText" placeholder="例如：© 2026 我的摄影" maxlength="60">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="wmPosition">水印位置</label>
+        <select id="wmPosition">
+          <option value="top-left">左上</option>
+          <option value="top-center">上中</option>
+          <option value="top-right">右上</option>
+          <option value="center">居中</option>
+          <option value="bottom-left">左下</option>
+          <option value="bottom-center">下中</option>
+          <option value="bottom-right" selected>右下</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="wmColor">文字颜色</label>
+        <input type="color" id="wmColor" value="#ffffff">
+      </div>
+    </div>
+    <div class="field">
+      <label for="wmOpacity">不透明度 <b id="wmOpacityVal">0.35</b></label>
+      <input type="range" id="wmOpacity" min="0" max="1" step="0.05" value="0.35">
+    </div>
+    <div class="field">
+      <label for="wmSize">字号（像素）</label>
+      <input type="number" id="wmSize" inputmode="numeric" placeholder="留空自动计算" min="6">
+    </div>
+    <button class="btn primary" id="btnWatermark" type="button">开始加水印</button>
+  </section>
+
+  <!-- 缩放 -->
+  <section class="card panel" id="panel-resize" hidden>
+    <h2>缩放裁剪</h2>
+    <p class="desc">只填宽或高时等比缩放；同时填写时按适配方式处理。</p>
+    <div class="row2">
+      <div class="field">
+        <label for="resizeW">宽度（像素）</label>
+        <input type="number" id="resizeW" inputmode="numeric" placeholder="不指定" min="1">
+      </div>
+      <div class="field">
+        <label for="resizeH">高度（像素）</label>
+        <input type="number" id="resizeH" inputmode="numeric" placeholder="不指定" min="1">
+      </div>
+    </div>
+    <div class="field">
+      <label for="resizeFit">适配方式（同时填宽高时生效）</label>
+      <select id="resizeFit">
+        <option value="cover" selected>cover · 填满并居中裁剪</option>
+        <option value="contain">contain · 完整放进目标框</option>
+        <option value="stretch">stretch · 直接拉伸</option>
+      </select>
+    </div>
+    <button class="btn primary" id="btnResize" type="button">开始缩放</button>
+  </section>
+
+  <!-- 重命名 -->
+  <section class="card panel" id="panel-rename" hidden>
+    <h2>批量重命名</h2>
+    <p class="desc">按模板生成新文件名并下载（不重新编码，文件内容不变）。</p>
+    <div class="field">
+      <label for="renamePattern">命名模板</label>
+      <input type="text" id="renamePattern" value="image_{index:03d}">
+      <small class="hint">占位符：{index} 序号、{name} 原名、{date} 日期（YYYYMMDD）</small>
+    </div>
+    <div class="field">
+      <label for="renameStart">起始序号</label>
+      <input type="number" id="renameStart" inputmode="numeric" value="1" min="0">
+    </div>
+    <button class="btn primary" id="btnRename" type="button">生成新名称</button>
+  </section>
+
+  <!-- 信息 -->
+  <section class="card panel" id="panel-info" hidden>
+    <h2>图片信息</h2>
+    <p class="desc">查看图片的格式、尺寸和文件大小，不会修改文件。</p>
+    <button class="btn primary" id="btnInfo" type="button">查看信息</button>
+  </section>
+
+  <!-- 拼图 -->
+  <section class="card panel" id="panel-collage" hidden>
+    <h2>拼图（九宫格）</h2>
+    <p class="desc">把多张图片按网格拼成一张，每格居中裁剪为正方形。</p>
+    <div class="row2">
+      <div class="field">
+        <label for="collageCols">每行数量</label>
+        <input type="number" id="collageCols" inputmode="numeric" value="3" min="1" max="10">
+      </div>
+      <div class="field">
+        <label for="collageCell">格子边长（像素）</label>
+        <input type="number" id="collageCell" inputmode="numeric" value="400" min="20" max="4000">
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="collageGap">格子间距（像素）</label>
+        <input type="number" id="collageGap" inputmode="numeric" value="0" min="0" max="400">
+      </div>
+      <div class="field">
+        <label for="collageBg">背景颜色</label>
+        <input type="color" id="collageBg" value="#ffffff">
+      </div>
+    </div>
+    <button class="btn primary" id="btnCollage" type="button">生成拼图</button>
+  </section>
+
+  <!-- 结果 -->
+  <section class="card" id="resultsCard" hidden>
+    <div class="results-head">
+      <strong>处理结果</strong>
+      <span class="summary" id="summary"></span>
+      <button class="link-btn" id="clearResults" type="button">清除</button>
+    </div>
+    <div class="results" id="results"></div>
+    <button class="btn primary" id="downloadAll" type="button" hidden>全部下载</button>
+  </section>
+</main>
+
+<footer class="foot">PicBatch · 所有处理都在浏览器本地完成，图片不会上传</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

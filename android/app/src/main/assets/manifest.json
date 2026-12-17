@@ -1,0 +1,26 @@
+{
+  "name": "PicBatch 图片批处理",
+  "short_name": "PicBatch",
+  "description": "图片压缩、格式转换、水印、缩放、重命名、信息、拼图，全部在浏览器本地完成",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f4f6",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

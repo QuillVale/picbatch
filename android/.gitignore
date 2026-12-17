@@ -1,0 +1,9 @@
+# Gradle 缓存与构建输出
+.gradle/
+build/
+app/build/
+local.properties
+
+# 签名密钥（不进版本库）
+keystore/
+*.jks

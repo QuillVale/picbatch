@@ -1,6 +1,6 @@
 # PicBatch
 
-> 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图，带图形界面、命令行和移动端网页版。
+> 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图，带图形界面、命令行、Android App 和移动端网页版。
 
 [![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
@@ -31,6 +31,7 @@
 
 - **图形界面（推荐）**：双击 `PicBatch.exe`，打开桌面窗口，左侧选择功能、右侧填写参数点按钮即可
 - **命令行**：`picbatch-cli.exe` 在终端里使用完整命令参数
+- **Android App**：`PicBatch-v0.5.0-android.apk` 拷到手机安装即可（最低 Android 6.0）
 
 ```powershell
 .\picbatch-cli.exe --help
@@ -51,6 +52,17 @@ pip install -e .
 双击 `PicBatch.exe`（或运行 `picbatch gui`）打开桌面窗口：左侧选择功能，右侧填写参数、点击按钮执行，底部实时显示处理结果。
 
 ![图形界面示例](docs/demo-gui.png)
+
+### Android App
+
+把 `PicBatch-v0.5.0-android.apk` 拷到手机，点击安装（需允许安装未知来源应用）。打开后是一个完整的 App：
+
+- 7 个功能与网页版完全一致，全部在手机本地处理，图片不上传
+- 点“选择图片”调起系统相册，支持多选
+- 处理结果保存到手机的 `下载/PicBatch/` 目录
+- 无需联网、无需电脑，装好后随时可用
+
+> App 用原生 WebView 加载内置的网页资源，源码在 Android 项目里（`MainActivity.java`）。
 
 ### 移动端网页版（手机浏览器）
 
@@ -289,6 +301,19 @@ pyinstaller --clean --noconfirm picbatch.spec
 # 3) 打包图形界面版 exe（输出 dist/PicBatch.exe）
 pyinstaller --clean --noconfirm picbatch-gui.spec
 ```
+
+### 构建 Android App
+
+需要 JDK 17 和 Android SDK（platform 35 / build-tools 35.0.0）。源码在 `android/`，用 Gradle wrapper 一键构建：
+
+```bash
+cd android
+# 在 local.properties 里写 sdk.dir=你的SDK路径
+gradlew assembleRelease
+# 输出 android/app/build/outputs/apk/release/app-release.apk
+```
+
+未放置签名密钥 `android/keystore/picbatch.jks` 时，会用 debug 签名构建（同样可直接安装）。把 APK 拷到手机即可安装。
 
 CI 会在每次推送时自动运行测试、构建 Python 发布包和 Windows exe（见 `.github/workflows/ci.yml`），构建产物可在 GitHub Actions 页面下载。
 

@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import Callable, Optional
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
 # 支持处理的图片扩展名（小写）
 SUPPORTED_EXTENSIONS = {
@@ -213,16 +213,22 @@ def add_watermark(
     img = _open_image(Path(src)).convert("RGBA")
     width, height = img.size
     size = int(font_size) if font_size else max(16, int(min(width, height) * 0.05))
-    font = _load_font(size)
     r, g, b = parse_color(color)
     alpha = round(opacity * 255)
-    stroke_width = max(1, size // 16)
 
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
-    text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    margin = max(8, size // 2)
+
+    # 计算字号与文字尺寸；文字比图片还宽时自动缩小字号，避免被裁切
+    while True:
+        font = _load_font(size)
+        stroke_width = max(1, size // 16)
+        margin = max(8, size // 2)
+        bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
+        text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        if text_w <= width - margin * 2 or size <= 6:
+            break
+        size = max(6, int(size * 0.85))
 
     parts = position.split("-")
     vertical = parts[0] if len(parts) == 2 else "center"
@@ -350,6 +356,13 @@ def batch_process(
             transform(src, dst)
             results.append(
                 FileResult(src, dst, original_size, dst.stat().st_size)
+            )
+        except UnidentifiedImageError:
+            results.append(
+                FileResult(
+                    src, dst, original_size, 0,
+                    ok=False, error="无法识别的图片文件（可能已损坏）",
+                )
             )
         except Exception as exc:  # noqa: BLE001 - 单个文件失败不中断批处理
             results.append(

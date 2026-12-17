@@ -158,6 +158,42 @@ def test_watermark_rejects_empty_text(tmp_path: Path) -> None:
         add_watermark(src, tmp_path / "out.png", "")
 
 
+def test_watermark_long_text_auto_shrinks_to_fit(tmp_path: Path) -> None:
+    src = make_image(tmp_path / "small.png", size=(200, 120), color=(20, 20, 20))
+    dst = tmp_path / "out.png"
+    add_watermark(
+        src,
+        dst,
+        "这是一段非常非常长的水印文字内容用来测试自动缩小",
+        position="bottom-center",
+        opacity=0.8,
+    )
+    assert dst.exists()
+    # 文字自动缩小后不应碰到图片左右边缘
+    with Image.open(dst) as img:
+        rgb = img.convert("RGB")
+        edges = [rgb.getpixel((0, y)) for y in range(120)]
+        edges += [rgb.getpixel((199, y)) for y in range(120)]
+    assert all(px == (20, 20, 20) for px in edges)
+
+
+# ---------------------------------------------------------------------------
+# EXIF 方向
+# ---------------------------------------------------------------------------
+
+
+def test_compress_applies_exif_orientation(tmp_path: Path) -> None:
+    src = tmp_path / "rotated.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6  # 手机竖拍常见的顺时针旋转 90°
+    Image.new("RGB", (100, 50), (200, 100, 50)).save(src, exif=exif)
+
+    dst = tmp_path / "out.jpg"
+    compress_image(src, dst, quality=90)
+    with Image.open(dst) as out:
+        assert out.size == (50, 100)
+
+
 # ---------------------------------------------------------------------------
 # 批量处理
 # ---------------------------------------------------------------------------

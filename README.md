@@ -1,6 +1,6 @@
 # PicBatch
 
-> 简单好用的图片批处理工具：批量压缩、格式转换、添加文字水印，一个命令搞定。
+> 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图，带图形界面和命令行。
 
 [![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
@@ -19,19 +19,20 @@
 - **稳定可靠**：单张图片损坏不影响整批处理，结束时给出汇总统计
 - **跨平台**：Windows / macOS / Linux，自动查找系统中文字体
 - **零配置**：只有一个依赖（Pillow），命令行即装即用
+- **图形界面**：桌面窗口（PySide6 / Qt），左侧选功能、右侧填参数点按钮，双击 `PicBatch.exe` 打开
 - **开箱即用**：提供 Windows 单文件 exe（PyInstaller 打包），不装 Python 也能直接运行
 
 ## 安装
 
 ### 方式一：Windows 免安装版
 
-从 [Releases](../../releases) 下载 `picbatch.exe`，放到任意目录即可使用，无需安装 Python：
+从 [Releases](../../releases) 下载后放到任意目录即可使用，无需安装 Python：
 
-- **双击 `picbatch.exe`**：打开交互式菜单，按编号选择功能，按提示输入路径即可，不用记命令
-- **在终端运行**：使用完整的命令行参数
+- **图形界面（推荐）**：双击 `PicBatch.exe`，打开桌面窗口，左侧选择功能、右侧填写参数点按钮即可
+- **命令行**：`picbatch-cli.exe` 在终端里使用完整命令参数
 
 ```powershell
-.\picbatch.exe --help
+.\picbatch-cli.exe --help
 ```
 
 ### 方式二：pip 安装（需要 Python 3.9 及以上版本）
@@ -44,12 +45,18 @@ pip install -e .
 
 ## 快速开始
 
-### 交互式菜单（推荐新手）
+### 图形界面（推荐）
 
-不带任何参数运行（或双击 `picbatch.exe`）会进入交互式菜单，按编号选择功能、按提示输入路径即可：
+双击 `PicBatch.exe`（或运行 `picbatch gui`）打开桌面窗口：左侧选择功能，右侧填写参数、点击按钮执行，底部实时显示处理结果。
+
+![图形界面示例](docs/demo-gui.png)
+
+### 交互式菜单（终端里不带参数运行）
+
+在终端里不带任何参数运行（或双击 `picbatch-cli.exe`）会进入文字版交互菜单，按编号选择功能；环境里安装了 PySide6 时会优先打开图形界面：
 
 ```
-  PicBatch 图片批处理工具 v0.3.0
+  PicBatch 图片批处理工具 v0.4.0
   ----------------------------------------
 
   1. 压缩图片
@@ -235,7 +242,7 @@ make_collage("photos", "nine-grid.jpg", columns=3, cell_size=400, gap=8)
 ```bash
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,gui]"    # 图形界面需要 PySide6
 pytest
 ```
 
@@ -247,8 +254,11 @@ pip install -e ".[build]"
 # 1) 构建 wheel / sdist 发布包（输出到 dist/）
 python -m build
 
-# 2) 打包 Windows 单文件可执行程序（输出 dist/picbatch.exe）
+# 2) 打包命令行版 exe（输出 dist/picbatch-cli.exe）
 pyinstaller --clean --noconfirm picbatch.spec
+
+# 3) 打包图形界面版 exe（输出 dist/PicBatch.exe）
+pyinstaller --clean --noconfirm picbatch-gui.spec
 ```
 
 CI 会在每次推送时自动运行测试、构建 Python 发布包和 Windows exe（见 `.github/workflows/ci.yml`），构建产物可在 GitHub Actions 页面下载。

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "picbatch"
-version = "0.3.0"
-description = "简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图"
+version = "0.4.0"
+description = "简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图（含图形界面）"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -25,9 +25,13 @@ classifiers = [
 dev = [
     "pytest>=8.0",
 ]
+gui = [
+    "PySide6-Essentials>=6.7",
+]
 build = [
     "build>=1.0",
     "pyinstaller>=6.0",
+    "PySide6-Essentials>=6.7",
 ]
 
 [project.scripts]

@@ -652,7 +652,7 @@ def test_interactive_rename_preview_and_confirm(
     assert "重命名 1 个" in out
 
 
-def test_main_no_args_tty_enters_interactive(
+def test_main_no_args_tty_falls_back_to_console_menu(
     monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
     class FakeStdin:
@@ -661,9 +661,19 @@ def test_main_no_args_tty_enters_interactive(
 
     monkeypatch.setattr(sys, "argv", ["picbatch"])
     monkeypatch.setattr(sys, "stdin", FakeStdin())
+    monkeypatch.setitem(sys.modules, "picbatch.gui", None)  # 模拟环境里没有图形界面组件
     _script_inputs(monkeypatch, ["0"])
     assert main() == 0
     assert "PicBatch 图片批处理工具" in capsys.readouterr().out
+
+
+def test_cli_gui_without_pyside6(
+    monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    monkeypatch.setitem(sys.modules, "picbatch.gui", None)
+    code = main(["gui"])
+    assert code == 2
+    assert "图形界面" in capsys.readouterr().err
 
 
 def test_main_no_args_non_tty_shows_usage(

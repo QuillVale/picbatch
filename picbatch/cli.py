@@ -72,12 +72,12 @@ def _non_negative_int(value: str) -> int:
     return number
 
 
-def _print_report(result: BatchResult) -> int:
-    """打印逐文件结果与汇总统计，返回退出码。"""
+def format_report(result: BatchResult) -> tuple[str, int]:
+    """把批量处理结果格式化为文本，返回 (文本, 退出码)。"""
     if not result.results:
-        print("没有找到可处理的图片文件。")
-        return 1
+        return "没有找到可处理的图片文件。", 1
 
+    lines: list[str] = []
     for item in result.results:
         name = item.src.name
         if item.ok:
@@ -86,15 +86,15 @@ def _print_report(result: BatchResult) -> int:
                 trend = f"{change:+.0f}%"
             else:
                 trend = "-"
-            print(
+            lines.append(
                 f"  {name}  {format_size(item.original_size)} -> "
                 f"{format_size(item.output_size)}  ({trend})"
             )
         else:
-            print(f"  {name}  失败: {item.error}")
+            lines.append(f"  {name}  失败: {item.error}")
 
-    print()
-    print(f"完成：成功 {result.ok_count} 个，失败 {result.failed_count} 个")
+    lines.append("")
+    lines.append(f"完成：成功 {result.ok_count} 个，失败 {result.failed_count} 个")
     if result.ok_count:
         saved = result.total_original - result.total_output
         summary = (
@@ -105,8 +105,15 @@ def _print_report(result: BatchResult) -> int:
             summary += f"，节省 {format_size(saved)}（{result.saved_percent:.0f}%）"
         else:
             summary += f"，增大 {format_size(-saved)}"
-        print(summary)
-    return 0 if result.failed_count == 0 else 1
+        lines.append(summary)
+    return "\n".join(lines), (0 if result.failed_count == 0 else 1)
+
+
+def _print_report(result: BatchResult) -> int:
+    """打印逐文件结果与汇总统计，返回退出码。"""
+    text, code = format_report(result)
+    print(text)
+    return code
 
 
 def _cmd_compress(args: argparse.Namespace) -> int:
@@ -159,20 +166,26 @@ def _cmd_resize(args: argparse.Namespace) -> int:
     return _print_report(result)
 
 
-def _print_rename_result(result) -> None:
+def format_rename_result(result) -> str:
+    lines: list[str] = []
     for item in result.items:
         if not item.ok:
-            print(f"  {item.src.name}  失败: {item.error}")
+            lines.append(f"  {item.src.name}  失败: {item.error}")
         elif not item.changed:
-            print(f"  {item.src.name}  （未变化）")
+            lines.append(f"  {item.src.name}  （未变化）")
         else:
-            print(f"  {item.src.name} -> {item.dst.name}")
-    print()
+            lines.append(f"  {item.src.name} -> {item.dst.name}")
+    lines.append("")
     prefix = "[预览] " if result.dry_run else ""
-    print(
+    lines.append(
         f"{prefix}完成：重命名 {result.renamed_count} 个，"
         f"未变化 {result.unchanged_count} 个，失败 {result.failed_count} 个"
     )
+    return "\n".join(lines)
+
+
+def _print_rename_result(result) -> None:
+    print(format_rename_result(result))
 
 
 def _cmd_rename(args: argparse.Namespace) -> int:
@@ -192,39 +205,50 @@ def _cmd_rename(args: argparse.Namespace) -> int:
     return 0 if result.failed_count == 0 else 1
 
 
-def _print_info(input_path: str) -> int:
+def format_info(input_path: str) -> tuple[str, int]:
+    """把图片信息格式化为文本，返回 (文本, 退出码)。"""
     infos = inspect_images(input_path)
     if not infos:
-        print("没有找到可处理的图片文件。")
-        return 1
+        return "没有找到可处理的图片文件。", 1
     path = Path(input_path)
     base = path if path.is_dir() else path.parent
+    lines: list[str] = []
     for info in infos:
         rel = info.path.relative_to(base)
         if info.ok:
-            print(
+            lines.append(
                 f"  {rel}  {info.format}  {info.width}x{info.height}  "
                 f"{format_size(info.size)}"
             )
         else:
-            print(f"  {rel}  失败: {info.error}")
+            lines.append(f"  {rel}  失败: {info.error}")
     total = sum(i.size for i in infos if i.ok)
     failed = sum(1 for i in infos if not i.ok)
     suffix = f"（失败 {failed} 张）" if failed else ""
-    print()
-    print(f"共 {len(infos)} 张图片{suffix}，总大小 {format_size(total)}")
-    return 0 if failed == 0 else 1
+    lines.append("")
+    lines.append(f"共 {len(infos)} 张图片{suffix}，总大小 {format_size(total)}")
+    return "\n".join(lines), (0 if failed == 0 else 1)
+
+
+def _print_info(input_path: str) -> int:
+    text, code = format_info(input_path)
+    print(text)
+    return code
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
     return _print_info(args.input)
 
 
-def _print_collage_result(result, columns: int) -> None:
+def format_collage_result(result, columns: int) -> str:
     cols = min(columns, result.used)
     rows = (result.used + columns - 1) // columns
     skipped = f"，跳过 {result.skipped} 张无法识别的图片" if result.skipped else ""
-    print(f"已生成拼图: {result.output}（{cols}x{rows}，共 {result.used} 张{skipped}）")
+    return f"已生成拼图: {result.output}（{cols}x{rows}，共 {result.used} 张{skipped}）"
+
+
+def _print_collage_result(result, columns: int) -> None:
+    print(format_collage_result(result, columns))
 
 
 def _cmd_collage(args: argparse.Namespace) -> int:
@@ -239,6 +263,18 @@ def _cmd_collage(args: argparse.Namespace) -> int:
     )
     _print_collage_result(result, args.columns)
     return 0
+
+
+def _cmd_gui(args: argparse.Namespace) -> int:
+    try:
+        from .gui import main as gui_main
+    except ImportError:
+        print(
+            "错误：无法启动图形界面（缺少 PySide6）。请先安装：pip install PySide6-Essentials",
+            file=sys.stderr,
+        )
+        return 2
+    return gui_main()
 
 
 # ---------------------------------------------------------------------------
@@ -552,19 +588,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=_cmd_collage)
 
+    # gui -------------------------------------------------------------------
+    p = sub.add_parser("gui", help="打开图形界面（需要安装 PySide6）")
+    p.set_defaults(func=_cmd_gui)
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    # 无参数且在终端里运行（包括双击 exe）时进入交互式菜单；
-    # 管道 / 脚本环境仍走标准命令行解析（缺参数会给出用法提示）。
+    # 无参数且在终端里运行（包括双击控制台版 exe）时优先打开图形界面；
+    # 环境里没有 PySide6 时退回交互式文字菜单；管道 / 脚本环境仍走标准命令行解析。
     if argv is None and len(sys.argv) == 1:
         try:
             interactive = sys.stdin is not None and sys.stdin.isatty()
         except (AttributeError, ValueError):
             interactive = False
         if interactive:
-            return run_interactive()
+            try:
+                from .gui import main as gui_main
+            except ImportError:
+                return run_interactive()
+            return gui_main()
 
     parser = build_parser()
     args = parser.parse_args(argv)

@@ -1,11 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller 打包配置：把 PicBatch 打成单文件 Windows 可执行程序。
+"""PyInstaller 打包配置：把 PicBatch 命令行版打成单文件 Windows 可执行程序。
 
 用法（在项目根目录）：
     pip install -e ".[build]"
     pyinstaller --clean --noconfirm picbatch.spec
 
-产物：dist/picbatch.exe（不依赖 Python 环境，在终端直接运行）
+产物：dist/picbatch-cli.exe（不依赖 Python 环境，在终端里使用）
 """
 
 import os
@@ -21,8 +21,8 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # 排除测试框架和 GUI 库，减小体积
-    excludes=["pytest", "tkinter"],
+    # 排除测试框架和图形界面库，保持命令行版体积小巧
+    excludes=["pytest", "tkinter", "PySide6", "picbatch.gui"],
     noarchive=False,
     optimize=0,
 )
@@ -34,7 +34,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="picbatch",
+    name="picbatch-cli",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

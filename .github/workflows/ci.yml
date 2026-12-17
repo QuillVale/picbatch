@@ -66,16 +66,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[build]"
 
-      - name: Build standalone exe
-        run: pyinstaller --clean --noconfirm picbatch.spec
-
-      - name: Smoke test exe
+      - name: Build standalone exes
         run: |
-          .\dist\picbatch.exe --version
-          .\dist\picbatch.exe --help
+          pyinstaller --clean --noconfirm picbatch.spec
+          pyinstaller --clean --noconfirm picbatch-gui.spec
 
-      - name: Upload exe
+      - name: Smoke test CLI exe
+        run: |
+          .\dist\picbatch-cli.exe --version
+          .\dist\picbatch-cli.exe --help
+
+      - name: Upload exes
         uses: actions/upload-artifact@v4
         with:
-          name: picbatch-windows-exe
-          path: dist/picbatch.exe
+          name: picbatch-windows-exes
+          path: |
+            dist/picbatch-cli.exe
+            dist/PicBatch.exe

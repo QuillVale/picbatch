@@ -32,17 +32,45 @@ class _WebHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+def _is_usable_lan(ip: str) -> bool:
+    """判断是否为适合手机访问的局域网地址（排除回环、代理虚拟网卡等）。"""
+    if ip.startswith(("127.", "169.254.", "198.18.", "198.19.")):
+        return False
+    if ip.startswith("192.168.") or ip.startswith("10."):
+        return True
+    parts = ip.split(".")
+    if len(parts) == 4 and parts[0] == "172":
+        try:
+            return 16 <= int(parts[1]) <= 31
+        except ValueError:
+            return False
+    return False
+
+
 def lan_ip() -> str:
-    """获取本机局域网 IP（供手机访问），失败时返回 127.0.0.1。"""
+    """获取本机局域网 IP（供手机访问）。优先真实局域网段，跳过代理/虚拟网卡。"""
+    candidates: list[str] = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            candidates.append(info[4][0])
+    except OSError:
+        pass
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             sock.connect(("8.8.8.8", 80))
-            return sock.getsockname()[0]
+            candidates.append(sock.getsockname()[0])
         finally:
             sock.close()
     except OSError:
-        return "127.0.0.1"
+        pass
+    for ip in candidates:
+        if _is_usable_lan(ip):
+            return ip
+    for ip in candidates:
+        if not ip.startswith("127."):
+            return ip
+    return "127.0.0.1"
 
 
 def create_server(host: str = "0.0.0.0", port: int = 8765) -> ThreadingHTTPServer:

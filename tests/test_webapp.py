@@ -8,7 +8,7 @@ import urllib.request
 
 import pytest
 
-from picbatch.webapp import create_server, web_dir
+from picbatch.webapp import _is_usable_lan, create_server, lan_ip, web_dir
 
 
 @pytest.fixture()
@@ -59,6 +59,23 @@ def test_serve_static_assets(server) -> None:
     manifest = json.loads(body.decode("utf-8"))
     assert manifest["short_name"] == "PicBatch"
     assert len(manifest["icons"]) == 2
+
+
+def test_is_usable_lan() -> None:
+    assert _is_usable_lan("192.168.1.5")
+    assert _is_usable_lan("10.0.0.8")
+    assert _is_usable_lan("172.16.3.4")
+    assert _is_usable_lan("172.31.0.1")
+    assert not _is_usable_lan("172.32.0.1")
+    assert not _is_usable_lan("198.18.0.1")
+    assert not _is_usable_lan("127.0.0.1")
+    assert not _is_usable_lan("169.254.1.1")
+    assert not _is_usable_lan("8.8.8.8")
+
+
+def test_lan_ip_returns_string() -> None:
+    ip = lan_ip()
+    assert isinstance(ip, str) and ip.count(".") == 3
 
 
 def test_index_references_assets(server) -> None:

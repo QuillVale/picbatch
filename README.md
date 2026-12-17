@@ -1,6 +1,6 @@
 # PicBatch
 
-> 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图，带图形界面和命令行。
+> 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图，带图形界面、命令行和移动端网页版。
 
 [![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
@@ -20,6 +20,7 @@
 - **跨平台**：Windows / macOS / Linux，自动查找系统中文字体
 - **零配置**：只有一个依赖（Pillow），命令行即装即用
 - **图形界面**：桌面窗口（PySide6 / Qt），左侧选功能、右侧填参数点按钮，双击 `PicBatch.exe` 打开
+- **移动端网页版**：手机浏览器打开即用（PWA，可添加到主屏幕、离线可用），7 个功能全部在前端完成，图片不上传
 - **开箱即用**：提供 Windows 单文件 exe（PyInstaller 打包），不装 Python 也能直接运行
 
 ## 安装
@@ -50,6 +51,24 @@ pip install -e .
 双击 `PicBatch.exe`（或运行 `picbatch gui`）打开桌面窗口：左侧选择功能，右侧填写参数、点击按钮执行，底部实时显示处理结果。
 
 ![图形界面示例](docs/demo-gui.png)
+
+### 移动端网页版（手机浏览器）
+
+![移动端示例](docs/demo-mobile.png)
+
+**方式一：本地服务**（手机和电脑连同一个 Wi-Fi）
+
+```bash
+picbatch serve
+```
+
+终端会打印手机访问地址（如 `http://192.168.x.x:8765/`），手机浏览器打开即可使用。
+
+**方式二：静态托管**（推荐长期使用）
+
+把 `picbatch/web/` 目录作为静态站点部署（例如 GitHub Pages），手机浏览器直接访问，支持“添加到主屏幕”和离线使用（PWA）。
+
+> 所有处理都在手机浏览器本地完成（Canvas），图片不会上传到任何服务器。
 
 ### 交互式菜单（终端里不带参数运行）
 
@@ -220,6 +239,16 @@ picbatch collage ./photos -o nine-grid.jpg --columns 3 --cell-size 400 --gap 8
 | `--gap` | 格子间距（像素） | `0` |
 | `--background` | 背景色，十六进制 | `#ffffff` |
 | `-q, --quality` | JPEG / WebP 输出质量（1-100） | `90` |
+
+### `picbatch serve`
+
+启动移动端网页服务（`picbatch/web/` 下的静态页面）。
+
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| `--host` | 监听地址 | `0.0.0.0`（局域网可访问） |
+| `--port` | 端口 | `8765` |
+| `--no-browser` | 启动后不自动打开浏览器 | 关闭 |
 
 ## 作为 Python 库使用
 

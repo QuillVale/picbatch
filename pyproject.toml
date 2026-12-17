@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "picbatch"
-version = "0.4.0"
-description = "简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图（含图形界面）"
+version = "0.5.0"
+description = "简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图（含图形界面与移动端网页版）"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -39,6 +39,9 @@ picbatch = "picbatch.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["picbatch*"]
+
+[tool.setuptools.package-data]
+picbatch = ["assets/*", "web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -16,7 +16,10 @@ a = Analysis(
     [os.path.join(ROOT, "picbatch", "__main__.py")],
     pathex=[ROOT],
     binaries=[],
-    datas=[],
+    datas=[
+        # 移动端网页版页面（picbatch serve 使用）
+        (os.path.join(ROOT, "picbatch", "web"), os.path.join("picbatch", "web")),
+    ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

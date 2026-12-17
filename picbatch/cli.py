@@ -277,6 +277,12 @@ def _cmd_gui(args: argparse.Namespace) -> int:
     return gui_main()
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from .webapp import serve
+
+    return serve(host=args.host, port=args.port, open_browser=not args.no_browser)
+
+
 # ---------------------------------------------------------------------------
 # 交互式菜单（无参数启动 / 双击 exe 时进入）
 # ---------------------------------------------------------------------------
@@ -591,6 +597,13 @@ def build_parser() -> argparse.ArgumentParser:
     # gui -------------------------------------------------------------------
     p = sub.add_parser("gui", help="打开图形界面（需要安装 PySide6）")
     p.set_defaults(func=_cmd_gui)
+
+    # serve -----------------------------------------------------------------
+    p = sub.add_parser("serve", help="启动移动端网页服务（手机浏览器访问）")
+    p.add_argument("--host", default="0.0.0.0", help="监听地址（默认: 0.0.0.0，局域网可访问）")
+    p.add_argument("--port", type=_positive_int, default=8765, help="端口（默认: 8765）")
+    p.add_argument("--no-browser", action="store_true", help="启动后不自动打开浏览器")
+    p.set_defaults(func=_cmd_serve)
 
     return parser
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QColor, QIcon, QTextCursor
+from PySide6.QtGui import QColor, QIcon, QPixmap, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
+    QGraphicsDropShadowEffect,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSlider,
     QSpinBox,
     QStackedWidget,
@@ -64,12 +66,19 @@ STYLE_SHEET = """
 QMainWindow, #contentRoot {
     background-color: #f3f4f6;
 }
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+QScrollArea > QWidget > QWidget {
+    background: transparent;
+}
 #sidebar {
     background-color: #111827;
 }
 #appTitle {
     color: #ffffff;
-    font-size: 24px;
+    font-size: 21px;
     font-weight: 700;
 }
 #appSubtitle {
@@ -81,7 +90,7 @@ QPushButton#navButton {
     color: #d1d5db;
     border: none;
     border-radius: 8px;
-    padding: 10px 14px;
+    padding: 11px 14px;
     text-align: left;
     font-size: 14px;
 }
@@ -95,13 +104,16 @@ QPushButton#navButton:checked {
     font-weight: 600;
 }
 #versionLabel {
-    color: #6b7280;
+    color: #9ca3af;
+    background-color: #1f2937;
+    border-radius: 9px;
+    padding: 4px 0;
     font-size: 12px;
 }
 #card {
     background-color: #ffffff;
     border: 1px solid #e5e7eb;
-    border-radius: 10px;
+    border-radius: 12px;
 }
 #pageTitle {
     font-size: 22px;
@@ -118,8 +130,8 @@ QPushButton#navButton:checked {
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     background-color: #ffffff;
     border: 1px solid #d1d5db;
-    border-radius: 6px;
-    padding: 6px 8px;
+    border-radius: 7px;
+    padding: 7px 10px;
     min-height: 20px;
     color: #111827;
 }
@@ -129,8 +141,8 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
 QPushButton {
     background-color: #ffffff;
     border: 1px solid #d1d5db;
-    border-radius: 6px;
-    padding: 6px 14px;
+    border-radius: 7px;
+    padding: 7px 14px;
     color: #1f2937;
 }
 QPushButton:hover {
@@ -142,7 +154,7 @@ QPushButton#primaryButton {
     color: #ffffff;
     font-size: 14px;
     font-weight: 600;
-    padding: 10px 26px;
+    padding: 11px 28px;
     border-radius: 8px;
 }
 QPushButton#primaryButton:hover {
@@ -154,7 +166,7 @@ QPushButton#primaryButton:disabled {
 #logPanel {
     background-color: #ffffff;
     border: 1px solid #e5e7eb;
-    border-radius: 10px;
+    border-radius: 12px;
 }
 #logTitle {
     color: #374151;
@@ -162,6 +174,7 @@ QPushButton#primaryButton:disabled {
 }
 #statusLabel {
     color: #6b7280;
+    font-weight: 600;
 }
 QTextEdit#logBox {
     background-color: #f9fafb;
@@ -337,37 +350,61 @@ def _primary_button(text: str, handler: Callable[[], None]) -> QPushButton:
     return btn
 
 
-class BasePage(QFrame):
-    """工具页基类：白色卡片 + 标题 + 说明 + 表单行 + 底部按钮。"""
+def _secondary_button(text: str, handler: Callable[[], None]) -> QPushButton:
+    btn = QPushButton(text)
+    btn.setCursor(Qt.CursorShape.PointingHandCursor)
+    btn.clicked.connect(handler)
+    return btn
+
+
+def _add_shadow(widget: QWidget, blur: float = 26, dy: float = 5, alpha: int = 26) -> None:
+    """给卡片加一层柔和的投影，增强立体感。"""
+    effect = QGraphicsDropShadowEffect(widget)
+    effect.setBlurRadius(blur)
+    effect.setOffset(0, dy)
+    effect.setColor(QColor(15, 23, 42, alpha))
+    widget.setGraphicsEffect(effect)
+
+
+class BasePage(QWidget):
+    """工具页基类：白色卡片（高度随内容自适应）+ 标题 + 说明 + 表单行 + 按钮。"""
 
     def __init__(self, app: "MainWindow", title: str, description: str) -> None:
         super().__init__()
         self.app = app
-        self.setObjectName("card")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(26, 22, 26, 22)
-        outer.setSpacing(12)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self.card = QFrame()
+        self.card.setObjectName("card")
+        _add_shadow(self.card)
+        outer.addWidget(self.card)
+        outer.addStretch(1)
+
+        body = QVBoxLayout(self.card)
+        body.setContentsMargins(28, 24, 28, 24)
+        body.setSpacing(10)
 
         title_label = QLabel(title)
         title_label.setObjectName("pageTitle")
-        outer.addWidget(title_label)
+        body.addWidget(title_label)
 
         desc_label = QLabel(description)
         desc_label.setObjectName("pageDesc")
         desc_label.setWordWrap(True)
-        outer.addWidget(desc_label)
+        body.addWidget(desc_label)
 
         self.form = QGridLayout()
-        self.form.setContentsMargins(0, 10, 0, 0)
+        self.form.setContentsMargins(0, 14, 0, 0)
         self.form.setHorizontalSpacing(14)
         self.form.setVerticalSpacing(12)
         self.form.setColumnMinimumWidth(0, 84)
         self.form.setColumnStretch(1, 1)
-        outer.addLayout(self.form)
+        body.addLayout(self.form)
 
         self._row = 0
-        self._outer = outer
-        self._stretch_added = False
+        self._body = body
 
     def add_row(self, label: str, widget: QWidget, hint: str = "") -> None:
         label_widget = QLabel(label)
@@ -390,14 +427,13 @@ class BasePage(QFrame):
         self._row += 1
 
     def add_buttons(self, *buttons: QPushButton) -> None:
-        self._outer.addStretch(1)
         box = QHBoxLayout()
         box.setSpacing(10)
-        box.setContentsMargins(0, 6, 0, 0)
+        box.setContentsMargins(0, 14, 0, 0)
         for btn in buttons:
             box.addWidget(btn)
         box.addStretch(1)
-        self._outer.addLayout(box)
+        self._body.addLayout(box)
 
 
 # ---------------------------------------------------------------------------
@@ -670,7 +706,7 @@ class RenamePage(BasePage):
             hint="name 按文件名 / date 按日期 / size 按大小",
         )
         self.add_buttons(
-            _primary_button("预览", self.preview),
+            _secondary_button("预览", self.preview),
             _primary_button("执行重命名", self.execute),
         )
 
@@ -825,8 +861,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(f"PicBatch 图片批处理工具 v{__version__}")
-        self.resize(1060, 780)
-        self.setMinimumSize(940, 680)
+        self.resize(1080, 820)
+        self.setMinimumSize(960, 700)
         icon_path = _asset_path("icon.ico")
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
@@ -834,6 +870,7 @@ class MainWindow(QMainWindow):
         self._worker: Optional[TaskWorker] = None
         self._nav_buttons: dict[str, QPushButton] = {}
         self._page_widgets: dict[str, BasePage] = {}
+        self._scroll_widgets: dict[str, QScrollArea] = {}
 
         root = QWidget()
         root.setObjectName("contentRoot")
@@ -846,7 +883,7 @@ class MainWindow(QMainWindow):
 
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(20, 18, 20, 16)
+        content_layout.setContentsMargins(22, 20, 22, 18)
         content_layout.setSpacing(12)
         layout.addWidget(content, 1)
 
@@ -862,7 +899,13 @@ class MainWindow(QMainWindow):
         ):
             page = cls(self)
             self._page_widgets[key] = page
-            self.pages.addWidget(page)
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            scroll.setWidget(page)
+            self._scroll_widgets[key] = scroll
+            self.pages.addWidget(scroll)
         content_layout.addWidget(self.pages, 1)
         content_layout.addWidget(self._build_log_panel())
 
@@ -871,32 +914,57 @@ class MainWindow(QMainWindow):
     def _build_sidebar(self) -> QFrame:
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(200)
+        sidebar.setFixedWidth(210)
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(14, 22, 14, 16)
+        layout.setContentsMargins(14, 20, 14, 16)
         layout.setSpacing(4)
 
+        header = QHBoxLayout()
+        header.setSpacing(10)
+        logo_path = _asset_path("icon.png")
+        if logo_path.exists():
+            logo = QLabel()
+            logo.setPixmap(
+                QPixmap(str(logo_path)).scaled(
+                    38,
+                    38,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+            header.addWidget(logo)
+        title_box = QVBoxLayout()
+        title_box.setSpacing(0)
         title = QLabel("PicBatch")
         title.setObjectName("appTitle")
-        layout.addWidget(title)
         subtitle = QLabel("图片批处理工具")
         subtitle.setObjectName("appSubtitle")
-        layout.addWidget(subtitle)
-        layout.addSpacing(18)
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box)
+        header.addStretch(1)
+        layout.addLayout(header)
+        layout.addSpacing(14)
+
+        divider = QFrame()
+        divider.setFixedHeight(1)
+        divider.setStyleSheet("background-color: #1f2937; border: none;")
+        layout.addWidget(divider)
+        layout.addSpacing(10)
 
         group = QButtonGroup(self)
         group.setExclusive(True)
         entries = [
-            ("compress", "压缩图片"),
-            ("convert", "格式转换"),
-            ("watermark", "添加水印"),
-            ("resize", "缩放裁剪"),
-            ("rename", "批量重命名"),
-            ("info", "图片信息"),
-            ("collage", "拼图"),
+            ("compress", "📦", "压缩图片"),
+            ("convert", "🔄", "格式转换"),
+            ("watermark", "💧", "添加水印"),
+            ("resize", "📐", "缩放裁剪"),
+            ("rename", "✏️", "批量重命名"),
+            ("info", "ℹ️", "图片信息"),
+            ("collage", "🧩", "拼图"),
         ]
-        for key, label in entries:
-            btn = QPushButton(label)
+        for key, icon, label in entries:
+            btn = QPushButton(f"{icon}  {label}")
             btn.setObjectName("navButton")
             btn.setCheckable(True)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -908,6 +976,7 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         version = QLabel(f"v{__version__}")
         version.setObjectName("versionLabel")
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(version)
         return sidebar
 
@@ -915,6 +984,7 @@ class MainWindow(QMainWindow):
         panel = QFrame()
         panel.setObjectName("logPanel")
         panel.setFixedHeight(200)
+        _add_shadow(panel, blur=24, dy=4, alpha=22)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(14, 10, 14, 12)
         layout.setSpacing(8)
@@ -940,7 +1010,7 @@ class MainWindow(QMainWindow):
         return panel
 
     def show_page(self, key: str) -> None:
-        self.pages.setCurrentWidget(self._page_widgets[key])
+        self.pages.setCurrentWidget(self._scroll_widgets[key])
         for k, btn in self._nav_buttons.items():
             btn.setChecked(k == key)
 
@@ -948,7 +1018,7 @@ class MainWindow(QMainWindow):
         if self._worker is not None and self._worker.isRunning():
             QMessageBox.information(self, "请稍候", "当前有任务正在处理中，请等待完成。")
             return
-        self.status_label.setText(f"正在{label}...")
+        self._set_status(f"正在{label}...", "#2563eb")
         self.append_log(f"\n>>> {label}\n")
         worker = TaskWorker(func, self)
         worker.done.connect(self._on_task_done)
@@ -957,7 +1027,14 @@ class MainWindow(QMainWindow):
 
     def _on_task_done(self, text: str) -> None:
         self.append_log(text + "\n")
-        self.status_label.setText("完成")
+        if text.startswith("错误："):
+            self._set_status("出错", "#dc2626")
+        else:
+            self._set_status("完成", "#16a34a")
+
+    def _set_status(self, text: str, color: str = "#6b7280") -> None:
+        self.status_label.setText(text)
+        self.status_label.setStyleSheet(f"color: {color}; font-weight: 600;")
 
     def append_log(self, text: str) -> None:
         self.log_box.moveCursor(QTextCursor.MoveOperation.End)
@@ -966,7 +1043,7 @@ class MainWindow(QMainWindow):
 
     def clear_log(self) -> None:
         self.log_box.clear()
-        self.status_label.setText("就绪")
+        self._set_status("就绪")
 
 
 def main() -> int:

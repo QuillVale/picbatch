@@ -19,10 +19,19 @@
 - **稳定可靠**：单张图片损坏不影响整批处理，结束时给出汇总统计
 - **跨平台**：Windows / macOS / Linux，自动查找系统中文字体
 - **零配置**：只有一个依赖（Pillow），命令行即装即用
+- **开箱即用**：提供 Windows 单文件 exe（PyInstaller 打包），不装 Python 也能直接运行
 
 ## 安装
 
-需要 Python 3.9 及以上版本。
+### 方式一：Windows 免安装版
+
+从 [Releases](../../releases) 下载 `picbatch.exe`，放到任意目录后在终端直接运行，无需安装 Python：
+
+```powershell
+.\picbatch.exe --help
+```
+
+### 方式二：pip 安装（需要 Python 3.9 及以上版本）
 
 ```bash
 git clone https://github.com/<your-username>/picbatch.git
@@ -206,6 +215,20 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 pytest
 ```
+
+## 打包与发布
+
+```bash
+pip install -e ".[build]"
+
+# 1) 构建 wheel / sdist 发布包（输出到 dist/）
+python -m build
+
+# 2) 打包 Windows 单文件可执行程序（输出 dist/picbatch.exe）
+pyinstaller --clean --noconfirm picbatch.spec
+```
+
+CI 会在每次推送时自动运行测试、构建 Python 发布包和 Windows exe（见 `.github/workflows/ci.yml`），构建产物可在 GitHub Actions 页面下载。
 
 ## License
 

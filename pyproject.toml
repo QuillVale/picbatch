@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "picbatch"
 version = "0.2.0"
 description = "简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = [
     "Pillow>=10.1",
@@ -15,7 +16,6 @@ dependencies = [
 keywords = ["image", "batch", "compress", "convert", "watermark", "cli"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Environment :: Console",
     "Topic :: Multimedia :: Graphics",
@@ -24,6 +24,10 @@ classifiers = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+]
+build = [
+    "build>=1.0",
+    "pyinstaller>=6.0",
 ]
 
 [project.scripts]

@@ -14,11 +14,16 @@ from picbatch.core import (
     batch_compress,
     batch_convert,
     batch_process,
+    batch_rename,
+    batch_resize,
     batch_watermark,
     compress_image,
     convert_image,
+    inspect_images,
     iter_images,
+    make_collage,
     parse_color,
+    resize_image,
 )
 
 
@@ -315,3 +320,281 @@ def test_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--version"])
     assert excinfo.value.code == 0
     assert "picbatch" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# 缩放 / 裁剪
+# ---------------------------------------------------------------------------
+
+
+def test_resize_cover_crops_center(tmp_path: Path) -> None:
+    src = make_image(tmp_path / "src.png", size=(400, 200), color=(10, 10, 10))
+    dst = tmp_path / "out.png"
+    resize_image(src, dst, width=200, height=200, fit="cover")
+    with Image.open(dst) as img:
+        assert img.size == (200, 200)
+
+
+def test_resize_contain_keeps_aspect(tmp_path: Path) -> None:
+    src = make_image(tmp_path / "src.png", size=(400, 200))
+    dst = tmp_path / "out.png"
+    resize_image(src, dst, width=300, height=300, fit="contain")
+    with Image.open(dst) as img:
+        assert img.size == (300, 150)
+
+
+def test_resize_stretch(tmp_path: Path) -> None:
+    src = make_image(tmp_path / "src.png", size=(400, 200))
+    dst = tmp_path / "out.png"
+    resize_image(src, dst, width=300, height=300, fit="stretch")
+    with Image.open(dst) as img:
+        assert img.size == (300, 300)
+
+
+def test_resize_single_dimension_keeps_ratio(tmp_path: Path) -> None:
+    src = make_image(tmp_path / "src.png", size=(400, 200))
+    dst_w = tmp_path / "w.png"
+    resize_image(src, dst_w, width=100)
+    with Image.open(dst_w) as img:
+        assert img.size == (100, 50)
+    dst_h = tmp_path / "h.png"
+    resize_image(src, dst_h, height=100)
+    with Image.open(dst_h) as img:
+        assert img.size == (200, 100)
+
+
+def test_resize_requires_dimension(tmp_path: Path) -> None:
+    src = make_image(tmp_path / "src.png")
+    with pytest.raises(ValueError):
+        resize_image(src, tmp_path / "out.png")
+
+
+def test_batch_resize_keeps_structure(tmp_path: Path) -> None:
+    src_dir = tmp_path / "photos"
+    make_image(src_dir / "a.png", size=(400, 200))
+    make_image(src_dir / "sub" / "b.png", size=(300, 300))
+    result = batch_resize(
+        src_dir, tmp_path / "out", width=100, height=100, fit="cover"
+    )
+    assert result.ok_count == 2
+    with Image.open(tmp_path / "out" / "a.png") as img:
+        assert img.size == (100, 100)
+    with Image.open(tmp_path / "out" / "sub" / "b.png") as img:
+        assert img.size == (100, 100)
+
+
+# ---------------------------------------------------------------------------
+# 批量重命名
+# ---------------------------------------------------------------------------
+
+
+def test_batch_rename_sequence(tmp_path: Path) -> None:
+    make_image(tmp_path / "b.png")
+    make_image(tmp_path / "a.png")
+    make_image(tmp_path / "c.png")
+    result = batch_rename(tmp_path)
+    assert result.renamed_count == 3
+    assert result.failed_count == 0
+    names = sorted(p.name for p in tmp_path.glob("*.png"))
+    assert names == ["image_001.png", "image_002.png", "image_003.png"]
+
+
+def test_batch_rename_template(tmp_path: Path) -> None:
+    make_image(tmp_path / "a.png")
+    make_image(tmp_path / "b.png")
+    result = batch_rename(tmp_path, pattern="{name}_{index:02d}", start=0)
+    assert result.renamed_count == 2
+    assert (tmp_path / "a_00.png").exists()
+    assert (tmp_path / "b_01.png").exists()
+
+
+def test_batch_rename_does_not_clobber_on_shift(tmp_path: Path) -> None:
+    # 右移一位：image_001 -> image_002, image_002 -> image_003，不能互相覆盖
+    make_image(tmp_path / "image_001.png", color=(255, 0, 0))
+    make_image(tmp_path / "image_002.png", color=(0, 0, 255))
+    result = batch_rename(tmp_path, pattern="image_{index:03d}", start=2)
+    assert result.renamed_count == 2
+    assert not (tmp_path / "image_001.png").exists()
+    with Image.open(tmp_path / "image_002.png") as img:
+        assert img.getpixel((0, 0)) == (255, 0, 0)
+    with Image.open(tmp_path / "image_003.png") as img:
+        assert img.getpixel((0, 0)) == (0, 0, 255)
+
+
+def test_batch_rename_dry_run(tmp_path: Path) -> None:
+    make_image(tmp_path / "a.png")
+    result = batch_rename(tmp_path, dry_run=True)
+    assert result.dry_run
+    assert result.renamed_count == 1
+    assert (tmp_path / "a.png").exists()
+    assert not (tmp_path / "image_001.png").exists()
+
+
+def test_batch_rename_unchanged(tmp_path: Path) -> None:
+    make_image(tmp_path / "image_001.png")
+    result = batch_rename(tmp_path)
+    assert result.unchanged_count == 1
+    assert result.renamed_count == 0
+    assert (tmp_path / "image_001.png").exists()
+
+
+def test_batch_rename_duplicate_targets_get_suffix(tmp_path: Path) -> None:
+    make_image(tmp_path / "a.png")
+    make_image(tmp_path / "b.png")
+    result = batch_rename(tmp_path, pattern="photo")
+    assert result.renamed_count == 2
+    names = sorted(p.name for p in tmp_path.glob("*.png"))
+    assert names == ["photo-1.png", "photo.png"]
+
+
+def test_batch_rename_invalid_pattern_reports_error(tmp_path: Path) -> None:
+    make_image(tmp_path / "a.png")
+    result = batch_rename(tmp_path, pattern="{unknown}")
+    assert result.failed_count == 1
+    assert result.items[0].error
+    assert (tmp_path / "a.png").exists()
+
+
+def test_batch_rename_date_placeholder(tmp_path: Path) -> None:
+    make_image(tmp_path / "a.png")
+    result = batch_rename(tmp_path, pattern="{date}_{index:02d}")
+    assert result.renamed_count == 1
+    names = list(tmp_path.glob("*.png"))
+    assert len(names) == 1
+    assert names[0].name[:8].isdigit()
+
+
+def test_batch_rename_per_directory_numbering(tmp_path: Path) -> None:
+    make_image(tmp_path / "d1" / "a.png")
+    make_image(tmp_path / "d1" / "b.png")
+    make_image(tmp_path / "d2" / "c.png")
+    result = batch_rename(tmp_path)
+    assert result.renamed_count == 3
+    assert (tmp_path / "d1" / "image_001.png").exists()
+    assert (tmp_path / "d1" / "image_002.png").exists()
+    assert (tmp_path / "d2" / "image_001.png").exists()
+
+
+# ---------------------------------------------------------------------------
+# 图片信息
+# ---------------------------------------------------------------------------
+
+
+def test_inspect_images(tmp_path: Path) -> None:
+    make_image(tmp_path / "a.png", size=(120, 80))
+    (tmp_path / "broken.jpg").write_bytes(b"not an image")
+    infos = inspect_images(tmp_path)
+    assert len(infos) == 2
+    by_name = {i.path.name: i for i in infos}
+    ok = by_name["a.png"]
+    assert ok.ok and ok.width == 120 and ok.height == 80 and ok.format == "PNG"
+    assert ok.size > 0
+    bad = by_name["broken.jpg"]
+    assert not bad.ok and bad.error
+
+
+def test_inspect_images_missing_input(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        inspect_images(tmp_path / "nope")
+
+
+# ---------------------------------------------------------------------------
+# 拼图 / 九宫格
+# ---------------------------------------------------------------------------
+
+
+def test_make_collage_grid(tmp_path: Path) -> None:
+    src = tmp_path / "pics"
+    for i in range(4):
+        make_image(src / f"{i}.png", size=(200, 100), color=(i * 50, 100, 100))
+    out = tmp_path / "collage.png"
+    result = make_collage(
+        src, out, columns=2, cell_size=100, gap=10, background="#000000"
+    )
+    assert result.used == 4 and result.skipped == 0
+    with Image.open(out) as img:
+        assert img.size == (2 * 100 + 10, 2 * 100 + 10)  # 210 x 210
+
+
+def test_make_collage_nine_grid(tmp_path: Path) -> None:
+    src = tmp_path / "pics"
+    for i in range(9):
+        make_image(src / f"{i:02d}.png", size=(120, 80))
+    out = tmp_path / "nine.png"
+    result = make_collage(src, out, columns=3, cell_size=60)
+    assert result.used == 9
+    with Image.open(out) as img:
+        assert img.size == (180, 180)
+
+
+def test_make_collage_fewer_than_columns(tmp_path: Path) -> None:
+    src = tmp_path / "pics"
+    make_image(src / "a.png")
+    make_image(src / "b.png")
+    out = tmp_path / "two.png"
+    result = make_collage(src, out, columns=3, cell_size=50)
+    assert result.used == 2
+    with Image.open(out) as img:
+        assert img.size == (100, 50)
+
+
+def test_make_collage_skips_broken_and_empty_raises(tmp_path: Path) -> None:
+    src = tmp_path / "pics"
+    make_image(src / "a.png")
+    (src / "bad.png").write_bytes(b"broken")
+    out = tmp_path / "c.png"
+    result = make_collage(src, out, columns=1, cell_size=50)
+    assert result.used == 1 and result.skipped == 1
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(ValueError):
+        make_collage(empty, tmp_path / "x.png")
+
+
+# ---------------------------------------------------------------------------
+# 新命令的命令行
+# ---------------------------------------------------------------------------
+
+
+def test_cli_resize(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src = make_image(tmp_path / "a.png", size=(400, 200))
+    out = tmp_path / "out"
+    code = main(["resize", str(src), "-o", str(out), "--width", "100", "--height", "100"])
+    assert code == 0
+    with Image.open(out / "a.png") as img:
+        assert img.size == (100, 100)
+
+
+def test_cli_resize_requires_size(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src = make_image(tmp_path / "a.png")
+    code = main(["resize", str(src), "-o", str(tmp_path / "out")])
+    assert code == 2
+    assert "至少指定一个" in capsys.readouterr().err
+
+
+def test_cli_rename(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    make_image(tmp_path / "a.png")
+    code = main(["rename", str(tmp_path)])
+    assert code == 0
+    assert (tmp_path / "image_001.png").exists()
+    assert "重命名 1 个" in capsys.readouterr().out
+
+
+def test_cli_info(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    make_image(tmp_path / "a.png", size=(120, 80))
+    code = main(["info", str(tmp_path)])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "120x80" in out
+    assert "共 1 张图片" in out
+
+
+def test_cli_collage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src = tmp_path / "pics"
+    for i in range(4):
+        make_image(src / f"{i}.png", size=(100, 100))
+    out = tmp_path / "c.jpg"
+    code = main(["collage", str(src), "-o", str(out), "--columns", "2", "--cell-size", "50"])
+    assert code == 0
+    assert out.exists()
+    assert "2x2" in capsys.readouterr().out

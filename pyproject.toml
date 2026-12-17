@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "picbatch"
-version = "0.1.0"
-description = "简单好用的图片批处理工具：批量压缩、格式转换、添加文字水印"
+version = "0.2.0"
+description = "简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"

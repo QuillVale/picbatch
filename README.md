@@ -11,6 +11,10 @@
 - **批量压缩**：自定义质量、限制最大宽高（等比缩放），显著减小图片体积
 - **格式转换**：JPG / PNG / WebP / BMP 互转，透明通道自动处理（转 JPG 时自动垫白底，不会发黑）
 - **文字水印**：7 种位置、自定义字号 / 颜色 / 不透明度，自带描边保证可读性
+- **缩放裁剪**：按宽度或高度等比缩放；同时指定宽高时支持填满后居中裁剪（cover）、完整放进目标框（contain）、直接拉伸（stretch）
+- **批量重命名**：按模板统一命名（序号 / 原名 / 日期），支持 `--dry-run` 预览，自动避让冲突、同名互换不互相覆盖
+- **图片信息**：批量查看格式、尺寸、文件大小
+- **拼图**：多张图一键拼成九宫格 / 网格图，支持自定义列数、格子大小、间距和背景色
 - **目录递归**：支持整个文件夹批量处理，保留原有目录结构
 - **稳定可靠**：单张图片损坏不影响整批处理，结束时给出汇总统计
 - **跨平台**：Windows / macOS / Linux，自动查找系统中文字体
@@ -56,6 +60,49 @@ picbatch watermark ./photos -o ./watermarked -t "© 2026 我的摄影" -p bottom
 
 ![水印效果示例](docs/demo-watermark.jpg)
 
+### 缩放与裁剪
+
+```bash
+# 等比缩放到宽度 800
+picbatch resize ./photos -o ./resized --width 800
+
+# 填满 800x800 后居中裁剪（适合头像、封面）
+picbatch resize ./photos -o ./square --width 800 --height 800 --fit cover
+```
+
+### 批量重命名
+
+```bash
+# 先预览，确认无误再执行
+picbatch rename ./photos --pattern "photo_{index:03d}" --dry-run
+
+# 按序号统一命名：photo_001.jpg、photo_002.jpg ...
+picbatch rename ./photos --pattern "photo_{index:03d}"
+
+# 按日期 + 序号命名：20261217_001.jpg
+picbatch rename ./photos --pattern "{date}_{index:03d}" --sort date
+```
+
+### 查看图片信息
+
+```bash
+picbatch info ./photos
+```
+
+```
+  01.jpg  JPEG  1920x1200  529.4 KB
+  02.jpg  JPEG  1920x1200  506.1 KB
+
+共 2 张图片，总大小 1.0 MB
+```
+
+### 拼图（九宫格）
+
+```bash
+# 9 张图拼成九宫格
+picbatch collage ./photos -o nine-grid.jpg --columns 3 --cell-size 400 --gap 8
+```
+
 ## 命令参考
 
 ### `picbatch compress`
@@ -92,10 +139,53 @@ picbatch watermark ./photos -o ./watermarked -t "© 2026 我的摄影" -p bottom
 
 支持格式：JPG、PNG、WebP、BMP、GIF、TIFF。
 
+### `picbatch resize`
+
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| `input` | 输入图片或目录（目录会递归处理） | 必填 |
+| `-o, --output` | 输出目录 | `output` |
+| `--width` | 目标宽度（像素） | 与 `--height` 至少填一个 |
+| `--height` | 目标高度（像素） | 与 `--width` 至少填一个 |
+| `--fit` | 同时指定宽高时的适配方式：`cover` 填满并居中裁剪、`contain` 完整放进目标框、`stretch` 直接拉伸 | `cover` |
+| `-q, --quality` | JPEG / WebP 输出质量（1-100） | `88` |
+
+只指定 `--width` 或 `--height` 时按原比例缩放，`--fit` 不生效。
+
+### `picbatch rename`
+
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| `input` | 输入图片或目录（原地重命名，每个目录分别编号） | 必填 |
+| `--pattern` | 命名模板，占位符：`{index}` 序号、`{name}` 原文件名、`{date}` 日期（YYYYMMDD） | `image_{index:03d}` |
+| `--start` | 起始序号 | `1` |
+| `--sort` | 排序方式：`name` / `date` / `size` | `name` |
+| `--dry-run` | 只预览，不实际重命名 | 关闭 |
+
+重命名会自动避让冲突：目标名已存在时追加 `-1`、`-2` 后缀；多个文件同名互换时不会互相覆盖。
+
+### `picbatch info`
+
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| `input` | 输入图片或目录（目录会递归处理） | 必填 |
+
+### `picbatch collage`
+
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| `input` | 输入图片或目录（目录会递归处理） | 必填 |
+| `-o, --output` | 输出文件路径 | `collage.jpg` |
+| `--columns` | 每行图片数 | `3` |
+| `--cell-size` | 每格边长（像素），图片居中裁剪为正方形后放入 | `400` |
+| `--gap` | 格子间距（像素） | `0` |
+| `--background` | 背景色，十六进制 | `#ffffff` |
+| `-q, --quality` | JPEG / WebP 输出质量（1-100） | `90` |
+
 ## 作为 Python 库使用
 
 ```python
-from picbatch.core import add_watermark, batch_compress
+from picbatch.core import add_watermark, batch_compress, make_collage
 
 # 批量压缩
 result = batch_compress("photos", "out", quality=80, max_width=1920)
@@ -103,6 +193,9 @@ print(f"成功 {result.ok_count} 个，节省 {result.saved_percent:.0f}%")
 
 # 单张加水印
 add_watermark("photo.jpg", "out.jpg", "© 2026", position="bottom-right", opacity=0.4)
+
+# 拼九宫格
+make_collage("photos", "nine-grid.jpg", columns=3, cell_size=400, gap=8)
 ```
 
 ## 开发

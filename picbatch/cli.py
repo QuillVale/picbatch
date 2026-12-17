@@ -159,19 +159,7 @@ def _cmd_resize(args: argparse.Namespace) -> int:
     return _print_report(result)
 
 
-def _cmd_rename(args: argparse.Namespace) -> int:
-    result = batch_rename(
-        args.input,
-        pattern=args.pattern,
-        start=args.start,
-        sort=args.sort,
-        dry_run=args.dry_run,
-    )
-    if not result.items:
-        print("没有找到可处理的图片文件。")
-        return 1
-    if result.dry_run:
-        print("预览模式（未实际重命名）：")
+def _print_rename_result(result) -> None:
     for item in result.items:
         if not item.ok:
             print(f"  {item.src.name}  失败: {item.error}")
@@ -185,16 +173,32 @@ def _cmd_rename(args: argparse.Namespace) -> int:
         f"{prefix}完成：重命名 {result.renamed_count} 个，"
         f"未变化 {result.unchanged_count} 个，失败 {result.failed_count} 个"
     )
+
+
+def _cmd_rename(args: argparse.Namespace) -> int:
+    result = batch_rename(
+        args.input,
+        pattern=args.pattern,
+        start=args.start,
+        sort=args.sort,
+        dry_run=args.dry_run,
+    )
+    if not result.items:
+        print("没有找到可处理的图片文件。")
+        return 1
+    if result.dry_run:
+        print("预览模式（未实际重命名）：")
+    _print_rename_result(result)
     return 0 if result.failed_count == 0 else 1
 
 
-def _cmd_info(args: argparse.Namespace) -> int:
-    infos = inspect_images(args.input)
+def _print_info(input_path: str) -> int:
+    infos = inspect_images(input_path)
     if not infos:
         print("没有找到可处理的图片文件。")
         return 1
-    input_path = Path(args.input)
-    base = input_path if input_path.is_dir() else input_path.parent
+    path = Path(input_path)
+    base = path if path.is_dir() else path.parent
     for info in infos:
         rel = info.path.relative_to(base)
         if info.ok:
@@ -212,6 +216,17 @@ def _cmd_info(args: argparse.Namespace) -> int:
     return 0 if failed == 0 else 1
 
 
+def _cmd_info(args: argparse.Namespace) -> int:
+    return _print_info(args.input)
+
+
+def _print_collage_result(result, columns: int) -> None:
+    cols = min(columns, result.used)
+    rows = (result.used + columns - 1) // columns
+    skipped = f"，跳过 {result.skipped} 张无法识别的图片" if result.skipped else ""
+    print(f"已生成拼图: {result.output}（{cols}x{rows}，共 {result.used} 张{skipped}）")
+
+
 def _cmd_collage(args: argparse.Namespace) -> int:
     result = make_collage(
         args.input,
@@ -222,17 +237,218 @@ def _cmd_collage(args: argparse.Namespace) -> int:
         background=args.background,
         quality=args.quality,
     )
-    cols = min(args.columns, result.used)
-    rows = (result.used + args.columns - 1) // args.columns
-    skipped = f"，跳过 {result.skipped} 张无法识别的图片" if result.skipped else ""
-    print(f"已生成拼图: {result.output}（{cols}x{rows}，共 {result.used} 张{skipped}）")
+    _print_collage_result(result, args.columns)
     return 0
+
+
+# ---------------------------------------------------------------------------
+# 交互式菜单（无参数启动 / 双击 exe 时进入）
+# ---------------------------------------------------------------------------
+
+
+def _ask(prompt: str, default: str | None = None) -> str:
+    suffix = f"（默认 {default}）" if default is not None else ""
+    value = input(f"  {prompt}{suffix}: ").strip()
+    if not value and default is not None:
+        return default
+    return value
+
+
+def _ask_int(
+    prompt: str,
+    default: int | None = None,
+    minimum: int | None = None,
+    maximum: int | None = None,
+) -> int | None:
+    while True:
+        raw = _ask(prompt, str(default) if default is not None else None)
+        if raw == "":
+            return default
+        try:
+            value = int(raw)
+        except ValueError:
+            print("  请输入整数。")
+            continue
+        if minimum is not None and value < minimum:
+            print(f"  不能小于 {minimum}。")
+            continue
+        if maximum is not None and value > maximum:
+            print(f"  不能大于 {maximum}。")
+            continue
+        return value
+
+
+def _interactive_compress() -> None:
+    src = _ask("输入图片或文件夹路径")
+    if not src:
+        print("  已取消。")
+        return
+    out = _ask("输出目录", "output")
+    quality = _ask_int("压缩质量 1-100", 85, 1, 100)
+    max_width = _ask_int("最大宽度（留空不限制）", None, 1)
+    max_height = _ask_int("最大高度（留空不限制）", None, 1)
+    result = batch_compress(
+        src, out, quality=quality, max_width=max_width, max_height=max_height
+    )
+    _print_report(result)
+
+
+def _interactive_convert() -> None:
+    src = _ask("输入图片或文件夹路径")
+    if not src:
+        print("  已取消。")
+        return
+    out = _ask("输出目录", "output")
+    fmt = _ask("目标格式 jpg/png/webp/bmp", "webp").lower()
+    quality = _ask_int("输出质量 1-100", 90, 1, 100)
+    result = batch_convert(src, out, target_format=fmt, quality=quality)
+    _print_report(result)
+
+
+def _interactive_watermark() -> None:
+    src = _ask("输入图片或文件夹路径")
+    if not src:
+        print("  已取消。")
+        return
+    out = _ask("输出目录", "output")
+    text = _ask("水印文字")
+    if not text:
+        print("  已取消（水印文字不能为空）。")
+        return
+    position = _ask(
+        "水印位置 top-left/top-center/top-right/center/bottom-left/bottom-center/bottom-right",
+        "bottom-right",
+    )
+    opacity_raw = _ask("不透明度 0-1", "0.35")
+    try:
+        opacity = float(opacity_raw)
+    except ValueError:
+        print("  不透明度必须是数字，已取消。")
+        return
+    font_size = _ask_int("字号（留空自动）", None, 1)
+    color = _ask("文字颜色", "#ffffff")
+    result = batch_watermark(
+        src,
+        out,
+        text=text,
+        position=position,
+        opacity=opacity,
+        font_size=font_size,
+        color=color,
+    )
+    _print_report(result)
+
+
+def _interactive_resize() -> None:
+    src = _ask("输入图片或文件夹路径")
+    if not src:
+        print("  已取消。")
+        return
+    out = _ask("输出目录", "output")
+    width = _ask_int("目标宽度（留空不指定）", None, 1)
+    height = _ask_int("目标高度（留空不指定）", None, 1)
+    if width is None and height is None:
+        print("  宽度和高度至少填一个，已取消。")
+        return
+    fit = _ask("适配方式 cover 填满裁剪 / contain 完整放入 / stretch 拉伸", "cover")
+    result = batch_resize(src, out, width=width, height=height, fit=fit)
+    _print_report(result)
+
+
+def _interactive_rename() -> None:
+    src = _ask("输入图片或文件夹路径（原地重命名）")
+    if not src:
+        print("  已取消。")
+        return
+    pattern = _ask("命名模板，可用占位符 {index} {name} {date}", "image_{index:03d}")
+    preview = batch_rename(src, pattern=pattern, dry_run=True)
+    if not preview.items:
+        print("  没有找到可处理的图片文件。")
+        return
+    print("  预览（未实际重命名）：")
+    _print_rename_result(preview)
+    confirm = _ask("确认执行重命名？(y/N)", "N")
+    if confirm.lower() != "y":
+        print("  已取消。")
+        return
+    result = batch_rename(src, pattern=pattern)
+    _print_rename_result(result)
+
+
+def _interactive_info() -> None:
+    src = _ask("输入图片或文件夹路径")
+    if not src:
+        print("  已取消。")
+        return
+    _print_info(src)
+
+
+def _interactive_collage() -> None:
+    src = _ask("输入图片或文件夹路径")
+    if not src:
+        print("  已取消。")
+        return
+    out = _ask("输出文件路径", "collage.jpg")
+    columns = _ask_int("每行图片数", 3, 1)
+    cell = _ask_int("每格边长（像素）", 400, 1)
+    gap = _ask_int("格子间距（像素）", 0, 0)
+    result = make_collage(src, out, columns=columns, cell_size=cell, gap=gap)
+    _print_collage_result(result, columns)
+
+
+_MENU = [
+    ("1", "压缩图片", _interactive_compress),
+    ("2", "转换格式", _interactive_convert),
+    ("3", "添加水印", _interactive_watermark),
+    ("4", "缩放 / 裁剪", _interactive_resize),
+    ("5", "重命名", _interactive_rename),
+    ("6", "查看图片信息", _interactive_info),
+    ("7", "拼图（九宫格）", _interactive_collage),
+]
+
+
+def run_interactive() -> int:
+    """无参数启动（双击 exe）时进入的交互式菜单。"""
+    print()
+    print(f"  PicBatch 图片批处理工具 v{__version__}")
+    print("  " + "-" * 40)
+    while True:
+        print()
+        for key, label, _ in _MENU:
+            print(f"  {key}. {label}")
+        print("  0. 退出")
+        print()
+        try:
+            choice = input("  请输入功能编号: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if choice in ("0", "q", "Q", "exit", "quit"):
+            print("  再见！")
+            return 0
+        action = next((fn for key, _, fn in _MENU if key == choice), None)
+        if action is None:
+            print("  无效的编号，请重新输入。")
+            continue
+        try:
+            action()
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"  错误：{exc}")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        try:
+            input("\n  按回车键返回主菜单...")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="picbatch",
         description="PicBatch - 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图。",
+        epilog="不带参数运行（或双击 picbatch.exe）会进入交互式菜单，按提示操作即可。",
     )
     parser.add_argument(
         "-V", "--version", action="version", version=f"%(prog)s {__version__}"
@@ -340,6 +556,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # 无参数且在终端里运行（包括双击 exe）时进入交互式菜单；
+    # 管道 / 脚本环境仍走标准命令行解析（缺参数会给出用法提示）。
+    if argv is None and len(sys.argv) == 1:
+        try:
+            interactive = sys.stdin is not None and sys.stdin.isatty()
+        except (AttributeError, ValueError):
+            interactive = False
+        if interactive:
+            return run_interactive()
+
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

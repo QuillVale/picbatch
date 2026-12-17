@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
-from picbatch.cli import format_size, main
+from picbatch.cli import format_size, main, run_interactive
 from picbatch.core import (
     WATERMARK_POSITIONS,
     add_watermark,
@@ -598,3 +599,82 @@ def test_cli_collage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     assert code == 0
     assert out.exists()
     assert "2x2" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# 交互式菜单（双击 exe / 无参数启动）
+# ---------------------------------------------------------------------------
+
+
+def _script_inputs(monkeypatch: pytest.MonkeyPatch, answers: list[str]) -> None:
+    """用脚本化的输入替换 input()。"""
+    it = iter(answers)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(it))
+
+
+def test_interactive_compress(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    src = make_image(tmp_path / "in" / "a.png", size=(200, 100))
+    out = tmp_path / "out"
+    _script_inputs(monkeypatch, ["1", str(src), str(out), "70", "", "", "", "0"])
+    code = run_interactive()
+    assert code == 0
+    assert (out / "a.png").exists()
+    assert "完成：成功 1 个" in capsys.readouterr().out
+
+
+def test_interactive_exit(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    _script_inputs(monkeypatch, ["0"])
+    assert run_interactive() == 0
+    assert "再见" in capsys.readouterr().out
+
+
+def test_interactive_invalid_choice_then_exit(
+    monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    _script_inputs(monkeypatch, ["9", "0"])
+    assert run_interactive() == 0
+    assert "无效的编号" in capsys.readouterr().out
+
+
+def test_interactive_rename_preview_and_confirm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    make_image(tmp_path / "a.png")
+    _script_inputs(monkeypatch, ["5", str(tmp_path), "", "y", "", "0"])
+    assert run_interactive() == 0
+    assert (tmp_path / "image_001.png").exists()
+    out = capsys.readouterr().out
+    assert "预览" in out
+    assert "重命名 1 个" in out
+
+
+def test_main_no_args_tty_enters_interactive(
+    monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    class FakeStdin:
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.setattr(sys, "argv", ["picbatch"])
+    monkeypatch.setattr(sys, "stdin", FakeStdin())
+    _script_inputs(monkeypatch, ["0"])
+    assert main() == 0
+    assert "PicBatch 图片批处理工具" in capsys.readouterr().out
+
+
+def test_main_no_args_non_tty_shows_usage(
+    monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    class FakeStdin:
+        def isatty(self) -> bool:
+            return False
+
+    monkeypatch.setattr(sys, "argv", ["picbatch"])
+    monkeypatch.setattr(sys, "stdin", FakeStdin())
+    with pytest.raises(SystemExit) as excinfo:
+        main()
+    assert excinfo.value.code == 2

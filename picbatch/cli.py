@@ -7,6 +7,24 @@ import sys
 from pathlib import Path
 
 from . import __version__
+
+
+def _ensure_utf8_output() -> None:
+    """确保中文输出在任何控制台编码下都不崩溃。
+
+    Windows 的默认代码页（如 cp1252 / GBK）可能无法编码中文描述与提示，
+    这里把 stdout / stderr 重配置为 UTF-8，并用 replace 兜底极端字符。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError, AttributeError):
+            pass
+
+
 from .core import (
     WATERMARK_POSITIONS,
     BatchResult,
@@ -609,6 +627,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_output()
     # 无参数且在终端里运行（包括双击控制台版 exe）时优先打开图形界面；
     # 环境里没有 PySide6 时退回交互式文字菜单；管道 / 脚本环境仍走标准命令行解析。
     if argv is None and len(sys.argv) == 1:

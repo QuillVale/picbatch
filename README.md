@@ -2,7 +2,7 @@
 
 > 简单好用的图片批处理工具：压缩、格式转换、水印、缩放裁剪、重命名、拼图，带图形界面、命令行、Android App 和移动端网页版。
 
-[![CI: GitHub Actions](https://github.com/lihanyang527-netizen/picbatch/actions/workflows/ci.yml/badge.svg)](https://github.com/lihanyang527-netizen/picbatch/actions/workflows/ci.yml)
+[![CI: GitHub Actions](https://github.com/QuillVale/picbatch/actions/workflows/ci.yml/badge.svg)](https://github.com/QuillVale/picbatch/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -40,7 +40,7 @@
 ### 方式二：pip 安装（需要 Python 3.9 及以上版本）
 
 ```bash
-git clone https://github.com/lihanyang527-netizen/picbatch.git
+git clone https://github.com/QuillVale/picbatch.git
 cd picbatch
 pip install -e .
 ```
